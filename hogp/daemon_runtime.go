@@ -89,12 +89,20 @@ type daemon struct {
 	// Xiaomi's "Add remote" screen again. It is set when advertising starts
 	// and pushed back by a backoff after each launch, never by a new window.
 	addRemoteNextAt time.Time
-	// autoRebond and lastAutoRecoveryAt gate the automatic stale-bond
-	// recovery (see daemon_autorebond.go): a deliberate, opt-in exception to
-	// "never remove bonds", backed off so a projector that is simply off or
-	// unreachable cannot drive a tight remove/re-pair loop.
-	autoRebond         bool
-	lastAutoRecoveryAt time.Time
+	// autoRebond gates all automatic stale-bond recovery (see
+	// daemon_autorebond.go and daemon_unsub_recover.go): a deliberate,
+	// opt-in exception to "never remove bonds", backed off so a projector
+	// that is simply off or unreachable cannot drive a tight remove/re-pair
+	// loop. Each of the three independent failure signatures (reconnect
+	// storm / peer-rebond-suspected, silent loss, connected-unsubscribed)
+	// gets its OWN backoff timestamp. They used to share one; found in
+	// production 2026-12-15: an unrelated storm recovery earlier the same
+	// afternoon consumed the shared 5 min cooldown, so a genuine silent_loss
+	// minutes later could not auto-recover and needed a manual kick.
+	autoRebond              bool
+	lastStaleBondRecoveryAt time.Time
+	lastSilentRecoveryAt    time.Time
+	lastUnsubRecoveryAt     time.Time
 	// stdinLines carries whole lines read from os.Stdin by the single
 	// background reader goroutine started by ensureStdinReader. Buffered to
 	// one: RequestPasskey only ever cares about the latest line delivered

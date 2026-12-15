@@ -33,12 +33,12 @@ func (d *daemon) maybeRecoverUnsubscribed(now time.Time) {
 	} else if d.unsubLinkedSince.IsZero() {
 		d.unsubLinkedSince = now
 	}
-	if !unsubRecoverDecision(now, d.unsubLinkedSince, d.lastAutoRecoveryAt, d.autoRebond,
+	if !unsubRecoverDecision(now, d.unsubLinkedSince, d.lastUnsubRecoveryAt, d.autoRebond,
 		d.adbTarget != "", d.bonded, d.connected, subscribed, d.commissioning) {
 		d.mu.Unlock()
 		return
 	}
-	d.lastAutoRecoveryAt = now
+	d.lastUnsubRecoveryAt = now
 	d.unsubLinkedSince = time.Time{}
 	d.mu.Unlock()
 

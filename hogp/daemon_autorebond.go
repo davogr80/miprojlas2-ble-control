@@ -111,11 +111,11 @@ func (d *daemon) maybeAutoRecoverStaleBond(now time.Time) {
 	triggered := obs.storm || peerRebondSuspected
 	d.mu.Lock()
 	if !triggered || !d.autoRebond || d.adbTarget == "" || d.commissioning || !d.bonded ||
-		now.Before(d.lastAutoRecoveryAt.Add(autoRecoveryBackoff)) {
+		now.Before(d.lastStaleBondRecoveryAt.Add(autoRecoveryBackoff)) {
 		d.mu.Unlock()
 		return
 	}
-	d.lastAutoRecoveryAt = now
+	d.lastStaleBondRecoveryAt = now
 	d.mu.Unlock()
 
 	reason := "reconnect_storm"
@@ -158,7 +158,7 @@ func (d *daemon) maybeAutoRecoverSilent(now time.Time) {
 		d.mu.Unlock()
 		return
 	}
-	if now.Before(d.lastAutoRecoveryAt.Add(autoRecoveryBackoff)) {
+	if now.Before(d.lastSilentRecoveryAt.Add(autoRecoveryBackoff)) {
 		d.mu.Unlock()
 		return
 	}
@@ -180,7 +180,7 @@ func (d *daemon) maybeAutoRecoverSilent(now time.Time) {
 		d.mu.Unlock()
 		return
 	}
-	d.lastAutoRecoveryAt = now
+	d.lastSilentRecoveryAt = now
 	d.silentRecoveryAttemptAt = time.Time{}
 	d.mu.Unlock()
 

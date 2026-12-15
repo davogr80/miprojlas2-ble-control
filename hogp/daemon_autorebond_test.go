@@ -92,7 +92,7 @@ func TestMaybeAutoRecoverStaleBondRespectsBackoff(t *testing.T) {
 	calls := stubRemoveDevice(t, nil)
 	now := time.Now()
 	d := &daemon{obs: storm(t), bonded: true, adbTarget: "10.23.4.5:5555", autoRebond: true,
-		lastAutoRecoveryAt: now.Add(-time.Minute)}
+		lastStaleBondRecoveryAt: now.Add(-time.Minute)}
 	d.maybeAutoRecoverStaleBond(now)
 	if *calls != 0 {
 		t.Fatal("must respect autoRecoveryBackoff: a projector that is simply unreachable must not be hammered")
@@ -120,7 +120,7 @@ func TestMaybeAutoRecoverStaleBondRemovesTheBondAndStartsFreshCommission(t *test
 	now := time.Now()
 	obs := storm(t)
 	d := &daemon{obs: obs, bonded: true, adbTarget: "10.23.4.5:5555", autoRebond: true,
-		lastAutoRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
+		lastStaleBondRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
 	d.maybeAutoRecoverStaleBond(now)
 
 	if *removeCalls != 1 {
@@ -129,8 +129,8 @@ func TestMaybeAutoRecoverStaleBondRemovesTheBondAndStartsFreshCommission(t *test
 	if startCalls != 1 {
 		t.Fatalf("startFreshADBCommission calls = %d, want exactly 1", startCalls)
 	}
-	if d.lastAutoRecoveryAt != now {
-		t.Fatal("lastAutoRecoveryAt must be stamped so the backoff actually applies to the next tick")
+	if d.lastStaleBondRecoveryAt != now {
+		t.Fatal("lastStaleBondRecoveryAt must be stamped so the backoff actually applies to the next tick")
 	}
 	if obs.observability(now).storm {
 		t.Fatal("the storm history must be cleared before the fresh commission window opens")
@@ -222,7 +222,7 @@ func TestMaybeAutoRecoverStaleBondLogsButDoesNotFailOnCommissionError(t *testing
 
 	now := time.Now()
 	d := &daemon{obs: storm(t), bonded: true, adbTarget: "10.23.4.5:5555", autoRebond: true,
-		lastAutoRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
+		lastStaleBondRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
 	d.maybeAutoRecoverStaleBond(now) // must not panic even though the fresh window failed to open
 }
 
@@ -230,7 +230,7 @@ func TestMaybeAutoRecoverStaleBondDoesNotRepairWhenRemoveFails(t *testing.T) {
 	calls := stubRemoveDevice(t, fmt.Errorf("org.bluez.Error.Failed"))
 	now := time.Now()
 	d := &daemon{obs: storm(t), bonded: true, adbTarget: "10.23.4.5:5555", autoRebond: true,
-		lastAutoRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
+		lastStaleBondRecoveryAt: now.Add(-autoRecoveryBackoff - time.Second)}
 	d.maybeAutoRecoverStaleBond(now)
 	if *calls != 1 {
 		t.Fatalf("removeBond calls = %d, want exactly 1", *calls)
@@ -257,6 +257,33 @@ func stubFreshCommission(t *testing.T) *int {
 	}
 	t.Cleanup(func() { startFreshADBCommission = prev })
 	return calls
+}
+
+// TestAutoRecoveryBackoffsAreIndependentPerCause is the regression for the
+// production incident of 2026-12-15: an earlier storm/peer-rebond recovery
+// consumed the shared 5 min backoff, so a genuine, unrelated silent_loss a
+// few minutes later could not auto-recover on its own and needed a manual
+// ADB kick. Each cause now stamps its own timestamp, so one must not gate
+// the other.
+func TestAutoRecoveryBackoffsAreIndependentPerCause(t *testing.T) {
+	stubRemoveDevice(t, nil)
+	commissionCalls := stubFreshCommission(t)
+	stubADBAlive(t, true)
+	now := time.Now()
+	d := &daemon{
+		obs:                     &linkObserver{},
+		bonded:                  true,
+		adbTarget:               "10.23.4.5:5555",
+		autoRebond:              true,
+		lastStaleBondRecoveryAt: now.Add(-time.Minute), // storm recovery just ran, well inside its 5 min backoff
+		lastSubscribedAt:        now.Add(-time.Minute),
+		silentRecoveryAttemptAt: now.Add(-2 * time.Minute),
+		report:                  &arrowReport{},
+	}
+	d.maybeAutoRecoverSilent(now)
+	if *commissionCalls != 1 {
+		t.Fatalf("silent_loss recovery calls = %d, want 1: a recent storm recovery must not block an unrelated silent_loss", *commissionCalls)
+	}
 }
 
 func TestMaybeAutoRecoverSilentLossStartsCommission(t *testing.T) {
