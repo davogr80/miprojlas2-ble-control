@@ -94,7 +94,7 @@ func runDaemon(c *dbus.Conn, peer dbus.ObjectPath, address string, opts daemonOp
 	d.recordLayout(opts.LayoutFile)
 
 	token := os.Getenv("HOGPD_TOKEN")
-	srv := apiServer(opts.APIAddr, newAPIHandler(d, token))
+	srv := apiServer(opts.APIAddr, newAPIHandler(d, token, opts.WakeURL))
 	ln, err := net.Listen("tcp", opts.APIAddr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "HOGPD_API_BIND_FAILED:", err)

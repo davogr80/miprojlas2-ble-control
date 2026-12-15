@@ -29,6 +29,14 @@ type daemonOptions struct {
 	// in the loop. Off by default; requires ADBTarget (it needs to read the
 	// new PIN automatically).
 	AutoRebond bool
+	// WakeURL, if set, is the HTTP endpoint of an external wake trigger
+	// (the ESP32 XIAO-C3 BLE-advertising wake, not this daemon's own BLE
+	// link) that POST /power_on proxies to. This is NOT the mando's power
+	// toggle key — that stays deliberately absent from the API (see
+	// daemon_api.go) because toggling blind is ambiguous. Waking the
+	// projector from standby via a separate BLE advertiser has no such
+	// ambiguity: it is a one-way "turn on", never a toggle.
+	WakeURL string
 }
 
 type daemon struct {

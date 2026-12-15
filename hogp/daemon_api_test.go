@@ -82,7 +82,7 @@ func do(t *testing.T, h http.Handler, method, path, ctype, body string) (*http.R
 
 func TestStateIsReadOnlyJSON(t *testing.T) {
 	c := &fakeControl{status: daemonStatus{Bonded: true, Connected: true, Subscribed: true, Advertising: false, Generation: 3, KeysAccepted: 1, PowerAvailable: false}}
-	h := newAPIHandler(c, "")
+	h := newAPIHandler(c, "", "")
 	resp, body := do(t, h, http.MethodGet, "/state", "", "")
 	if resp.StatusCode != 200 {
 		t.Fatalf("status=%d", resp.StatusCode)
@@ -100,7 +100,7 @@ func TestStateIsReadOnlyJSON(t *testing.T) {
 
 func TestKeyHappyPath(t *testing.T) {
 	c := &fakeControl{result: keyResult{Key: "right", Generation: 5, PressOK: true, ReleaseOK: true, HoldMS: 200}}
-	h := newAPIHandler(c, "")
+	h := newAPIHandler(c, "", "")
 	resp, body := do(t, h, http.MethodPost, "/key", "application/json", `{"name":"right"}`)
 	if resp.StatusCode != 200 || c.lastKey != "right" {
 		t.Fatalf("status=%d body=%v last=%q", resp.StatusCode, body, c.lastKey)
@@ -134,7 +134,7 @@ func TestKeyRejections(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &fakeControl{}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/key", tc.ctype, tc.body)
 			if resp.StatusCode != tc.status {
 				t.Fatalf("status=%d, quiero %d (body=%v)", resp.StatusCode, tc.status, body)
@@ -164,7 +164,7 @@ func TestKeyPropagatesGateErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &fakeControl{err: tc.err}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/key", "application/json", `{"name":"up"}`)
 			if resp.StatusCode != tc.status || body["error"] != tc.code {
 				t.Fatalf("status=%d body=%v", resp.StatusCode, body)
@@ -178,7 +178,7 @@ func TestKeyPropagatesGateErrors(t *testing.T) {
 
 func TestTokenIsOptionalButEnforced(t *testing.T) {
 	c := &fakeControl{result: keyResult{Key: "up"}}
-	h := newAPIHandler(c, "s3cr3t")
+	h := newAPIHandler(c, "s3cr3t", "")
 	req := httptest.NewRequest(http.MethodPost, "/key", strings.NewReader(`{"name":"up"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -224,7 +224,7 @@ func TestQuietRoute(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &fakeControl{}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/quiet", tc.ctype, tc.body)
 			if resp.StatusCode != tc.status {
 				t.Fatalf("status=%d, quiero %d (body=%v)", resp.StatusCode, tc.status, body)
@@ -247,7 +247,7 @@ func TestQuietRoute(t *testing.T) {
 	}
 	// Only POST, and the token rule is the same as /key.
 	c := &fakeControl{}
-	h := newAPIHandler(c, "s3cr3t")
+	h := newAPIHandler(c, "s3cr3t", "")
 	if resp, _ := do(t, h, http.MethodGet, "/quiet", "", ""); resp.StatusCode != 405 {
 		t.Fatalf("GET status=%d", resp.StatusCode)
 	}
@@ -288,7 +288,7 @@ func TestCommissionPinRoute(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &fakeControl{}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/commission/pin", tc.ctype, tc.body)
 			if resp.StatusCode != tc.status {
 				t.Fatalf("status=%d, quiero %d (body=%v)", resp.StatusCode, tc.status, body)
@@ -313,13 +313,13 @@ func TestCommissionPinRoute(t *testing.T) {
 	// vez de inventarse un 200: la API no sabe mejor que el daemon si hay un
 	// passkey pendiente.
 	errC := &fakeControl{pinErr: &apiError{Status: 409, Code: "no_passkey_pending"}}
-	h := newAPIHandler(errC, "")
+	h := newAPIHandler(errC, "", "")
 	if resp, body := do(t, h, http.MethodPost, "/commission/pin", "application/json", `{"pin":"123456"}`); resp.StatusCode != 409 || body["error"] != "no_passkey_pending" {
 		t.Fatalf("status=%d body=%v", resp.StatusCode, body)
 	}
 	// Solo POST, y la regla de token es la misma que /key y /quiet.
 	c := &fakeControl{}
-	h = newAPIHandler(c, "s3cr3t")
+	h = newAPIHandler(c, "s3cr3t", "")
 	if resp, _ := do(t, h, http.MethodGet, "/commission/pin", "", ""); resp.StatusCode != 405 {
 		t.Fatalf("GET status=%d", resp.StatusCode)
 	}
@@ -340,7 +340,7 @@ func TestCommissionPinRoute(t *testing.T) {
 }
 
 func TestUnknownRoute(t *testing.T) {
-	h := newAPIHandler(&fakeControl{}, "")
+	h := newAPIHandler(&fakeControl{}, "", "")
 	if resp, _ := do(t, h, http.MethodGet, "/power", "", ""); resp.StatusCode != 404 {
 		t.Fatalf("status=%d", resp.StatusCode)
 	}
@@ -357,7 +357,7 @@ func TestStateQuietWithdrawal(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := newTestDaemon(t, &linkObserver{})
-			h := newAPIHandler(d, "")
+			h := newAPIHandler(d, "", "")
 			check := func(want string, advertising bool) {
 				t.Helper()
 				resp, body := do(t, h, http.MethodGet, "/state", "", "")
@@ -400,8 +400,76 @@ func TestStateQuietWithdrawalSpanningWindows(t *testing.T) {
 		return nil
 	}
 	d.setAdvertising(false)
-	_, body := do(t, newAPIHandler(d, ""), http.MethodGet, "/state", "", "")
+	_, body := do(t, newAPIHandler(d, "", ""), http.MethodGet, "/state", "", "")
 	if body["quiet_mgmt_withdrawal"] != "pending" {
 		t.Fatalf("previous window's withdrawal leaked into the new window: %v", body)
+	}
+}
+
+func TestPowerOnNotConfigured(t *testing.T) {
+	h := newAPIHandler(&fakeControl{}, "", "")
+	if resp, _ := do(t, h, http.MethodPost, "/power_on", "", ""); resp.StatusCode != 501 {
+		t.Fatalf("status=%d, quiero 501 sin wake_url configurada", resp.StatusCode)
+	}
+}
+
+func TestPowerOnMethodAndToken(t *testing.T) {
+	h := newAPIHandler(&fakeControl{}, "s3cr3t", "http://127.0.0.1:1/wake")
+	if resp, _ := do(t, h, http.MethodGet, "/power_on", "", ""); resp.StatusCode != 405 {
+		t.Fatalf("GET status=%d", resp.StatusCode)
+	}
+	if resp, _ := do(t, h, http.MethodPost, "/power_on", "", ""); resp.StatusCode != 401 {
+		t.Fatalf("sin token status=%d", resp.StatusCode)
+	}
+}
+
+func TestPowerOnSucceedsFirstTry(t *testing.T) {
+	orig := wakeAttemptGap
+	wakeAttemptGap = time.Millisecond
+	defer func() { wakeAttemptGap = orig }()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("RADIO_ON"))
+	}))
+	defer upstream.Close()
+
+	h := newAPIHandler(&fakeControl{}, "", upstream.URL)
+	req := httptest.NewRequest(http.MethodPost, "/power_on", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var body map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("json: %v", err)
+	}
+	if body["attempts"] != float64(1) {
+		t.Fatalf("attempts=%v, quiero 1 (primer intento OK)", body["attempts"])
+	}
+}
+
+func TestPowerOnExhaustsRetries(t *testing.T) {
+	origGap, origTimeout, origAttempts := wakeAttemptGap, wakeAttemptTimeout, wakeAttempts
+	wakeAttemptGap, wakeAttemptTimeout, wakeAttempts = time.Millisecond, 200*time.Millisecond, 2
+	defer func() { wakeAttemptGap, wakeAttemptTimeout, wakeAttempts = origGap, origTimeout, origAttempts }()
+
+	var calls int
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(500)
+	}))
+	defer upstream.Close()
+
+	h := newAPIHandler(&fakeControl{}, "", upstream.URL)
+	req := httptest.NewRequest(http.MethodPost, "/power_on", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if calls != 2 {
+		t.Fatalf("calls=%d, quiero exactamente wakeAttempts=2", calls)
 	}
 }

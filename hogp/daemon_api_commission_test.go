@@ -13,7 +13,7 @@ func TestCommissionStartOpensAllThreeMethods(t *testing.T) {
 	for _, method := range []string{pairingPasskey, pairingJustWorks, pairingADB} {
 		t.Run(method, func(t *testing.T) {
 			c := &fakeControl{}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/commission/start", "application/json",
 				fmt.Sprintf(`{"pairing_method":%q}`, method))
 			if resp.StatusCode != 200 || body["ok"] != true {
@@ -28,7 +28,7 @@ func TestCommissionStartOpensAllThreeMethods(t *testing.T) {
 
 func TestCommissionStartAcceptsExplicitWindowSeconds(t *testing.T) {
 	c := &fakeControl{}
-	h := newAPIHandler(c, "")
+	h := newAPIHandler(c, "", "")
 	resp, body := do(t, h, http.MethodPost, "/commission/start", "application/json",
 		`{"pairing_method":"passkey","window_seconds":90}`)
 	if resp.StatusCode != 200 {
@@ -59,7 +59,7 @@ func TestCommissionStartRejectsActiveWindowAndBadInput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &fakeControl{startErr: tc.startErr}
-			h := newAPIHandler(c, "")
+			h := newAPIHandler(c, "", "")
 			resp, body := do(t, h, http.MethodPost, "/commission/start", "application/json", tc.body)
 			if resp.StatusCode != tc.status || body["error"] != tc.code {
 				t.Fatalf("status=%d body=%v, want %d/%s", resp.StatusCode, body, tc.status, tc.code)
@@ -73,7 +73,7 @@ func TestCommissionStartRejectsActiveWindowAndBadInput(t *testing.T) {
 
 func TestCommissionStartKeepsTokenGate(t *testing.T) {
 	c := &fakeControl{}
-	h := newAPIHandler(c, "s3cr3t")
+	h := newAPIHandler(c, "s3cr3t", "")
 	body := `{"pairing_method":"passkey"}`
 
 	req := httptest.NewRequest(http.MethodPost, "/commission/start", strings.NewReader(body))

@@ -61,8 +61,33 @@ Documentada (redactada, sin secretos) en
   primer 200/429).
 - Resto de `rest_command.hogpd_*` (mando, commissioning) sin cambios.
 
+## `addon-miprojlas2/` — la app fusionada de verdad
+
+Un solo add-on de HA que hace TODO, en vez de repartir la lógica entre el
+daemon y un `rest_command` suelto en `configuration.yaml`:
+
+- Mando completo, fallback ADB, `auto_rebond` — igual que `hogp/addon-hogpd`
+  (mismo binario Go, sin cambios de comportamiento ahí).
+- **`POST /power_on`** (nuevo): reenvía al wake de la ESP32 (opción
+  `wake_url`) con hasta 3 reintentos, parando en el primer 200/429. HA ya
+  no necesita su propio bucle de reintentos en YAML — una sola llamada.
+  No es el botón de encendido del mando (ese sigue sin existir en la API a
+  propósito, ver comentario en `hogp/daemon_api.go`): es un camino aparte,
+  de un solo sentido, que nunca toca el vínculo BLE real del mando.
+
+**Instalación en paralelo** (recomendado): slug `miprojlas2`, puerto API
+`8766` (el viejo `hogpd` sigue en `8765`) — pueden convivir mientras se
+prueba, sin tocar lo que ya funciona. Cuando esté validado en campo, se
+apunta `script.proyector_encender_ble` a `POST http://127.0.0.1:8766/power_on`
+en vez de a `rest_command.xiao_wake` directo, y se puede retirar el add-on
+viejo (`hogpd`) y el `rest_command.xiao_wake` de `configuration.yaml`.
+
 ## Estado al fusionar (16/12/2026)
 
-Probado de extremo a extremo: apagado real → `script.proyector_encender_ble`
-→ ESP32 → BLE wake → proyector encendido. Mando, apagado y auto_rebond sin
-tocar, funcionando igual que antes de la fusión.
+Probado de extremo a extremo (camino viejo, vía `rest_command.xiao_wake`
+directo): apagado real → `script.proyector_encender_ble` → ESP32 → BLE wake
+→ proyector encendido. Mando, apagado y auto_rebond sin tocar.
+
+**El add-on fusionado (`addon-miprojlas2`, con `/power_on`) está construido,
+compilado y con tests en verde, pero AÚN NO DESPLEGADO ni probado en el Pi
+real** — eso es el siguiente paso, en paralelo al add-on viejo.

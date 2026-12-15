@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,10 +18,22 @@ const (
 	maxCommissionWindow = 3600 * time.Second
 )
 
+// wakeAttempts/wakeAttemptTimeout/wakeAttemptGap mirror what used to live
+// in the HA script (script.proyector_encender_ble): up to 3 GETs to the
+// ESP32's /wake, stopping as soon as one answers 200 or 429. Moved here so
+// HA only needs one call (POST /power_on) instead of a retry loop in YAML.
+// vars, not consts, so tests can shrink the gap/timeout.
+var (
+	wakeAttempts       = 3
+	wakeAttemptTimeout = 5 * time.Second
+	wakeAttemptGap     = 3 * time.Second
+)
+
 // newAPIHandler builds the restricted local API. There is no CORS, no proxy
-// headers, no method override and no Power route. Every mutating request must
+// headers, no method override and no mando Power route (see /power_on's
+// own comment for why that one is different). Every mutating request must
 // be a single JSON object whose only field is "name".
-func newAPIHandler(ctrl daemonControl, token string) http.Handler {
+func newAPIHandler(ctrl daemonControl, token string, wakeURL string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/state", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -28,6 +41,53 @@ func newAPIHandler(ctrl daemonControl, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, ctrl.Status())
+	})
+	// /power_on proxies to the external ESP32 wake trigger (BLE
+	// advertising, imitates the Flipper the projector used to wake from).
+	// It is NOT a toggle and NOT this daemon's own BLE link: the mando's
+	// BLE link stays bonded and untouched. Confirmed in the field
+	// 2026-12-15: HA -> here -> ESP32 (Wi-Fi) -> BLE wake -> proyector on.
+	mux.HandleFunc("/power_on", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeAPIError(w, &apiError{Status: 405, Code: "method_not_allowed"})
+			return
+		}
+		if token != "" && r.Header.Get("X-Hogpd-Token") != token {
+			writeAPIError(w, &apiError{Status: 401, Code: "unauthorized"})
+			return
+		}
+		if wakeURL == "" {
+			writeAPIError(w, &apiError{Status: 501, Code: "wake_url_not_configured"})
+			return
+		}
+		client := &http.Client{Timeout: wakeAttemptTimeout}
+		var lastStatus int
+		var lastErr error
+		for attempt := 1; attempt <= wakeAttempts; attempt++ {
+			resp, err := client.Get(wakeURL)
+			if err != nil {
+				lastErr = err
+			} else {
+				_ = resp.Body.Close()
+				lastStatus = resp.StatusCode
+				if lastStatus == 200 || lastStatus == 429 {
+					writeJSON(w, http.StatusOK, map[string]interface{}{
+						"ok": true, "status": lastStatus, "attempts": attempt,
+					})
+					return
+				}
+			}
+			if attempt < wakeAttempts {
+				time.Sleep(wakeAttemptGap)
+			}
+		}
+		detail := "sin respuesta valida tras " + strconv.Itoa(wakeAttempts) + " intentos"
+		if lastErr != nil {
+			detail = lastErr.Error()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]interface{}{
+			"ok": false, "status": lastStatus, "attempts": wakeAttempts, "error": detail,
+		})
 	})
 	mux.HandleFunc("/key", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

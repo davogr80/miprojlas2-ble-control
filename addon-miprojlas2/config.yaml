@@ -1,0 +1,48 @@
+name: "Proyector Xiaomi MiProjLAS2 (mando + encendido ESP32)"
+version: "1.0.0"
+slug: "miprojlas2"
+description: "Fusion de xiaomi-projector-ble-ha + projector-usb: mando BLE HID completo (flechas, volumen, menu), fallback ADB, auto_rebond, Y encendido real por wake BLE vía ESP32 XIAO-C3 (POST /power_on), todo en un solo add-on."
+url: "https://github.com/davogr80/miprojlas2-ble-control"
+arch:
+  - aarch64
+startup: services
+boot: auto
+init: false
+host_network: true
+host_dbus: true
+homeassistant_api: true
+full_access: true
+stdin: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+# Instalación en paralelo al add-on viejo (hogpd, slug "hogpd"): distinto
+# slug, puede convivir con él mientras se prueba. api por defecto en otro
+# puerto (8766) para no chocar si ambos corren a la vez durante la prueba.
+#
+# wake_url: URL del endpoint /wake de la ESP32 XIAO-C3 (ver wake-esp32/ en
+# este mismo repo). POST /power_on de este add-on reenvía ahí con
+# reintentos (hasta 3, 200/429 = éxito) — HA ya no necesita su propio
+# rest_command con retry loop, solo UNA llamada.
+options:
+  peer: ""
+  api: "127.0.0.1:8766"
+  token: ""
+  commission: false
+  commission_window: 5
+  pairing_method: passkey
+  adb_target: ""
+  ha_adb_entity: ""
+  auto_rebond: true
+  wake_url: "http://192.168.1.66/wake"
+schema:
+  peer: str
+  api: str
+  token: password?
+  commission: bool
+  commission_window: int(1,60)
+  pairing_method: list(passkey|justworks|adb)
+  adb_target: str
+  ha_adb_entity: str?
+  auto_rebond: bool
+  wake_url: str?

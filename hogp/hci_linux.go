@@ -38,6 +38,7 @@ func main() {
 	adbTarget := flag.String("adb-target", "", "destino ADB IPv4 privado host:puerto para pairing-method=adb")
 	haADBEntity := flag.String("ha-adb-entity", "", "entidad media_player de androidtv: los comandos ADB pasan por HA (adbd solo admite una sesión TCP)")
 	autoRebond := flag.Bool("auto-rebond", false, "si una reconexion con el bond existente entra en storm (varios enlaces cortos seguidos), borrar el vinculo y reabrir una ventana de alta ADB en automatico, sin intervencion humana; requiere --adb-target")
+	wakeURL := flag.String("wake-url", "", "URL HTTP del wake externo (ESP32 XIAO-C3 BLE) que POST /power_on reenvia; vacio = /power_on deshabilitado")
 	advNoCoD := flag.Bool("adv-no-cod", false, "omitir Class of Device del anuncio de emparejamiento")
 	flag.Parse()
 	pairContext := context.Background()
@@ -139,7 +140,7 @@ func main() {
 		runDaemon(c, peer, address, daemonOptions{
 			APIAddr: *apiAddr, ExtraGATT: *hogpExtra, LayoutFile: *layoutFile,
 			Commission: *commission, CommissionBy: *commissionBy, PasskeyFIFO: *passkeyFIFO, PairingMethod: *pairingMethod, ADBTarget: *adbTarget,
-			AutoRebond: *autoRebond,
+			AutoRebond: *autoRebond, WakeURL: *wakeURL,
 		})
 		return
 	}
