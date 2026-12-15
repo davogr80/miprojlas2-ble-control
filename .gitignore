@@ -1,0 +1,10 @@
+wake-esp32/.venv/
+wake-esp32/firmware/.pio/
+wake-esp32/firmware/src/secrets.h
+wake-esp32/backend
+wake-esp32/backend.tmp
+wake-esp32/bridge.log
+wake-esp32/last-wake
+hogp/incident_logs/
+__pycache__/
+*.pyc
