@@ -1,0 +1,55 @@
+name: "Mando Bluetooth Xiaomi (HOGP)"
+version: "0.4.15"
+slug: "hogpd"
+description: "Mando BLE HID para Xiaomi MiProjLAS2: flechas, volumen y menú; alta Passkey, ADB o Just Works. Experimental, sin validar en campo: reconexión ADB y Just Works."
+url: "https://github.com/davogr80/xiaomi-projector-ble-ha"
+arch:
+  - aarch64
+startup: services
+boot: auto
+init: false
+host_network: true
+host_dbus: true
+homeassistant_api: true
+full_access: true
+# stdin habilita hassio.app_stdin/addon_stdin: entrega el passkey cuando el
+# operador no tiene vía de red a la FIFO 0600 ni a la API loopback (p.ej. el
+# add-on de SSH vive en un network namespace distinto al de host_network).
+stdin: true
+privileged:
+  - NET_ADMIN
+  - NET_RAW
+# Estas opciones son la configuración de arranque. POST /commission/start abre
+# ventanas nuevas en caliente, pero NO modifica estos valores en Supervisor:
+# - commission_window está en MINUTOS (1..60); el endpoint usa window_seconds
+#   en SEGUNDOS (1..3600, 300 por defecto) solo para esa ventana.
+# - pairing_method se puede elegir por petición (passkey|justworks|adb), pero
+#   adb necesita adb_target configurado aquí al arrancar: el endpoint no cambia
+#   el destino ADB del proceso.
+# - token protege también /commission/start, igual que /key y /commission/pin.
+# - auto_rebond requiere adb_target. Si la reconexión al vínculo existente
+#   entra en un ciclo de varios enlaces cortos seguidos (el daemon ya lo
+#   detecta para pausar el anuncio), el daemon borra ese vínculo por sí mismo
+#   y vuelve a emparejar con una ventana ADB nueva, leyendo el PIN solo. Sin
+#   intervención humana. Si no quieres que el daemon borre vínculos nunca,
+#   déjalo en false.
+options:
+  peer: ""
+  api: "127.0.0.1:8765"
+  token: ""
+  commission: false
+  commission_window: 5
+  pairing_method: passkey
+  adb_target: ""
+  ha_adb_entity: ""
+  auto_rebond: true
+schema:
+  peer: str
+  api: str
+  token: password?
+  commission: bool
+  commission_window: int(1,60)
+  pairing_method: list(passkey|justworks|adb)
+  adb_target: str
+  ha_adb_entity: str?
+  auto_rebond: bool
