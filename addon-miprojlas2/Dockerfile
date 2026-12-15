@@ -3,7 +3,7 @@ ARG GO_BUILD_IMAGE=golang:1.26-alpine
 # BUILD_VERSION debe coincidir con daemonVersion en hogp/daemon_runtime.go
 # (verificado en el builder abajo), NO con el "version:" del config.yaml de
 # este add-on (ese es solo el numero de paquete de Supervisor).
-ARG BUILD_VERSION=0.4.16
+ARG BUILD_VERSION=0.4.17
 # Supervisor usa esta carpeta (addon-miprojlas2/) como contexto de build, no
 # la raiz del repo monorepo, asi que el codigo Go (en hogp/) no esta
 # disponible por COPY local. El builder clona el repo fusionado en

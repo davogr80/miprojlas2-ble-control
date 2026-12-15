@@ -38,6 +38,10 @@ func (d *daemon) maybeRecoverUnsubscribed(now time.Time) {
 		d.mu.Unlock()
 		return
 	}
+	if !d.relayReadyLocked(true) {
+		d.mu.Unlock()
+		return
+	}
 	d.lastUnsubRecoveryAt = now
 	d.unsubLinkedSince = time.Time{}
 	d.mu.Unlock()

@@ -7,7 +7,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-const daemonVersion = "0.4.16"
+const daemonVersion = "0.4.17"
 
 var buildSHA = "dev"
 
@@ -42,11 +42,12 @@ type daemonOptions struct {
 }
 
 type daemon struct {
-	c     *dbus.Conn
-	peer  dbus.ObjectPath
-	root  dbus.ObjectPath
-	ch    dbus.ObjectPath
-	nodes []gattNode
+	relayGuard adbGuard
+	c          *dbus.Conn
+	peer       dbus.ObjectPath
+	root       dbus.ObjectPath
+	ch         dbus.ObjectPath
+	nodes      []gattNode
 
 	report *arrowReport
 	obs    *linkObserver

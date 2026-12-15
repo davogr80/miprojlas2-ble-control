@@ -115,6 +115,10 @@ func (d *daemon) maybeAutoRecoverStaleBond(now time.Time) {
 		d.mu.Unlock()
 		return
 	}
+	if !d.relayReadyLocked(true) {
+		d.mu.Unlock()
+		return
+	}
 	d.lastStaleBondRecoveryAt = now
 	d.mu.Unlock()
 
@@ -177,6 +181,10 @@ func (d *daemon) maybeAutoRecoverSilent(now time.Time) {
 		return
 	}
 	if now.Sub(d.silentRecoveryAttemptAt) < silentLossTimeout {
+		d.mu.Unlock()
+		return
+	}
+	if !d.relayReadyLocked(false) {
 		d.mu.Unlock()
 		return
 	}
