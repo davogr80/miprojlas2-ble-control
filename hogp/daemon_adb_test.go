@@ -464,6 +464,44 @@ func TestAddRemoteRetriesWhenADBTargetNotYetKnown(t *testing.T) {
 	}
 }
 
+// Regression (production 2026-12-15): HA's own androidtv ADB relay went
+// transiently "device offline" for several seconds during BLE reconnect
+// churn, well past the old 3-attempt cap (~5s of real retrying), so
+// adbStartAddRemote gave up before the relay had a chance to recover on its
+// own. Retrying must now be bound by the deadline, not a fixed attempt
+// count, as long as every failure is the known self-healing kind.
+func TestAddRemoteRetriesPastOldThreeAttemptCapWhileDeviceStaysOffline(t *testing.T) {
+	logs := captureADBLogs(t)
+	const target = "10.23.4.5:5555"
+	offline := adbReply{err: fmt.Errorf("ADB command failed: adb: device offline (ha relay status 500)")}
+	calls := stubADB(t, offline, offline, offline, offline,
+		adbReply{output: []byte("Starting: Intent { act=com.xiaomi.mitv.settings.ADD_REMOTE }")})
+	if err := adbStartAddRemote(context.Background(), target, time.Now().Add(addRemoteSequenceLimit)); err != nil {
+		t.Fatalf("addremote must survive 4 transient offline failures: %v", err)
+	}
+	if len(*calls) != 5 {
+		t.Fatalf("adb calls=%d, want 5 (the old code gave up after 3): %q", len(*calls), *calls)
+	}
+	text := logs.String()
+	if !strings.Contains(text, "HOGPD_ADB_ADDREMOTE_OK") {
+		t.Fatalf("missing success marker after the extended retry:\n%s", text)
+	}
+}
+
+// A non-transient failure (anything other than device-offline/not-found or
+// adb's own connect refusal) must still stop immediately: an unbounded retry
+// loop is only safe for the two known self-healing causes.
+func TestAddRemoteStopsImmediatelyOnNonTransientFailure(t *testing.T) {
+	calls := stubADB(t, adbReply{err: fmt.Errorf("ADB command failed: adb: unauthorized")})
+	const target = "10.23.4.5:5555"
+	if err := adbStartAddRemote(context.Background(), target, time.Now().Add(addRemoteSequenceLimit)); err == nil {
+		t.Fatal("a non-transient adb error must not be swallowed by the retry loop")
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("adb calls=%d, want exactly 1: a non-transient failure must not retry", len(*calls))
+	}
+}
+
 func TestReadPasskeyADBRetriesAfterOffline(t *testing.T) {
 	logs := captureADBLogs(t)
 	const target = "10.23.4.5:5555"

@@ -25,13 +25,16 @@ const (
 	adbCommandLimit = 10 * time.Second
 	adbPollInterval = 700 * time.Millisecond
 	// addRemoteSequenceLimit is the total budget for one maybeStartAddRemote
-	// call: up to 4 adb invocations (am start, disconnect, connect, retried am
-	// start), each capped at adbCommandLimit by the min() at every call site.
-	// A single adbCommandLimit here starved the retry after a slow `adb
-	// connect` (~4s observed in the field): the deadline expired mid-sequence
-	// and adbStartAddRemote returned "context deadline exceeded" without ever
+	// call, covering the am-start retry loop in adbStartAddRemote. A single
+	// adbCommandLimit starved a slow retry after a slow `adb connect` (~4s
+	// observed in the field): the deadline expired mid-sequence and
+	// adbStartAddRemote returned "context deadline exceeded" without ever
 	// reaching the retried am start (verified in production 2026-11-29).
-	addRemoteSequenceLimit = 4 * adbCommandLimit
+	// Bumped from 4x to 6x (production 2026-12-15): HA's own androidtv ADB
+	// relay went transiently "offline" for most of a minute during BLE
+	// reconnect churn, and the old 40s budget was not quite enough room for
+	// the now-unbounded-by-count retry loop to ride it out.
+	addRemoteSequenceLimit = 6 * adbCommandLimit
 )
 
 // adbLogf is the only log sink of the ADB reader. It is a variable so tests
@@ -208,13 +211,15 @@ func adbDeviceOffline(err error) bool {
 // runADB has no persistent ADB server: every shell dials a fresh TCP
 // connection, so disconnect/connect are not a reset. The retry belongs at
 // the call site; this only separates the backoff from the attempt.
+const adbSettleInterval = 2 * time.Second
+
 func adbSettle(ctx context.Context, target string, deadline time.Time) {
 	adbLogf("HOGPD_ADB_SETTLE target=%s", target)
 	remaining := time.Until(deadline)
 	if remaining <= 0 {
 		return
 	}
-	timer := time.NewTimer(min(2*time.Second, remaining))
+	timer := time.NewTimer(min(adbSettleInterval, remaining))
 	defer timer.Stop()
 	select {
 	case <-timer.C:
@@ -240,11 +245,21 @@ const (
 // ADB target. The native client dials a fresh connection per command, so a
 // stale transport is recovered by retrying the actual command with a short
 // backoff, not by a disconnect/connect pair that runADB treats as no-ops.
+//
+// Transient failures (device offline / not yet found / adb's own connect
+// refusal) retry for the whole deadline, not a fixed count: found in
+// production 2026-12-15, HA's own androidtv ADB relay went briefly
+// "offline" exactly during the BLE reconnect churn this call is trying to
+// recover from, and cleared itself well under a minute later — a manual
+// retry after waiting succeeded immediately. The old 3-attempt cap (~5s of
+// real retrying, most of it spent on a single 2s settle) gave up long
+// before that. Any other error (a real, non-transient adb failure) still
+// stops immediately; only the two known self-healing causes keep retrying.
 func adbStartAddRemote(ctx context.Context, target string, deadline time.Time) error {
 	args := []string{"-s", target, "shell", "am", "start", "-W", "-a", addRemoteAction}
 	adbLogf("HOGPD_ADB_ADDREMOTE_START target=%s", target)
 	var last error
-	for attempt := 1; attempt <= 3; attempt++ {
+	for attempt := 1; ; attempt++ {
 		out, err := adbRun(ctx, min(adbCommandLimit, time.Until(deadline)), args...)
 		refusal := adbConnectRefusal(out)
 		clear(out)
@@ -261,10 +276,11 @@ func adbStartAddRemote(ctx context.Context, target string, deadline time.Time) e
 		}
 		last = fmt.Errorf("am start: %s", detail)
 		adbLogf("HOGPD_ADB_ADDREMOTE_ATTEMPT_FAILED n=%d target=%s detail=%q", attempt, target, detail)
-		if attempt == 3 {
+		if !adbDeviceOffline(err) && refusal == "" {
 			break
 		}
-		if !adbDeviceOffline(err) && refusal == "" {
+		if !time.Now().Add(adbSettleInterval).Before(deadline) {
+			adbLogf("HOGPD_ADB_ADDREMOTE_DEADLINE target=%s attempts=%d", target, attempt)
 			break
 		}
 		adbSettle(ctx, target, deadline)
