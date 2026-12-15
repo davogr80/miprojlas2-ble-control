@@ -1,5 +1,17 @@
 # Bitácora técnica — Xiaomi MiProjLAS2 y Raspberry Pi 5
 
+**Investigación de Qwen-chat (15/12/2026, solo lectura, sin cambios de código) — propuestas para retomar:**
+
+Diagnóstico confirmado tras leer el código: no es solo que `UnregisterApplication` borre las CCC — aunque no se llamara, al morir el proceso se cierra la conexión D-Bus y BlueZ 5.85 retira la aplicación igualmente porque el registro está ligado al *owner* de la conexión, no a un estado persistente. Ninguna forma de que el proceso actual sobreviva a su propio reinicio sin perder las CCC.
+
+Propuestas, de más a menos prometedora:
+- **P2 (empezar por aquí, gratis):** experimento de 5 min — parar el daemon SIN desregistrar y comprobar si BlueZ conserva las CCC igualmente. Si sorprendentemente las conservara, sería la solución mínima.
+- **P1 (solución de fondo si P2 no basta):** separar en dos procesos — uno "portador" del GATT que nunca se desregistra, y la lógica de control (ADB, commissioning, monitor, API) aparte, comunicados por socket Unix. Sobrevive a reinicios del proceso de control; complejidad media-alta (~150-300 líneas); el holder debe arrancar antes y pararse después en el orden de s6.
+- P3 (descartada): ninguna opción de configuración de BlueZ o kernel persiste CCC entre clientes.
+- P4 (complemento, no sustituto, fase posterior): forzar un "Service Changed" ATT para resuscribir sin reemparejar completo; complejidad alta, soporte incierto en Android/Bluedroid (BlueZ no expone Service Changed por D-Bus).
+
+**Límite honesto señalado por Qwen:** ni P1 ni P2 sobreviven a un reinicio COMPLETO del contenedor (justo lo que pasa en cada actualización del add-on) — el proceso portador también moriría con el contenedor, y no hay pieza instalable desde un add-on que sobreviva a eso. Para ese caso, la palanca real es reducir la frecuencia de esos reinicios y dejar que la recuperación automática (0.4.17) cubra el resto. Orden sugerido: P2 → P1 → evaluar P4 solo si P1 deja de bastar.
+
 ## ⚠️ PENDIENTE ABIERTO (15/12/2026) — conservar la suscripción GATT/CCC entre reinicios del daemon
 
 Al reiniciar el add-on (actualización, `ha apps restart` o similar) con el proyector emparejado, BlueZ 5.85 borra las CCC (suscripciones de notificación) de cada servicio GATT al retirarlo (`UnregisterApplication`), aunque el emparejamiento (bond, claves LTK) y la conexión física sobrevivan intactos — confirmado en producción el 15/12 con `bonded:true, connected:true` pero `subscribed:false` sostenido, encriptación correcta (`ENCRYPTED enabled=true`), sin pérdida de claves. Fuente: [BlueZ 5.85, gatt-database.c, `gatt_db_service_removed`](https://github.com/bluez/bluez/blob/5.85/src/gatt-database.c#L1597-L1641).
