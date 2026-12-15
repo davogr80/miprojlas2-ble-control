@@ -106,6 +106,7 @@ const (
 // peer address, link keys and any D-Bus object path detail.
 type daemonStatus struct {
 	Version           string `json:"version"`
+	BuildSHA          string `json:"build_sha"`
 	Bonded            bool   `json:"bonded"`
 	Connected         bool   `json:"connected"`
 	Subscribed        bool   `json:"subscribed"`

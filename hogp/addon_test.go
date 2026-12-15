@@ -26,13 +26,25 @@ func requireMatch(t *testing.T, text, pattern, what string) {
 	}
 }
 
-func TestAddonConfigIsProvisionalAndMatchesDaemon(t *testing.T) {
+// The retired standalone package pins its own source from the old repo.
+const legacyAddonVersion = "0.4.15"
+
+func TestMergedAddonMatchesDaemon(t *testing.T) {
+	cfg := readRepoFile(t, "../addon-miprojlas2/config.yaml")
+	docker := readRepoFile(t, "../addon-miprojlas2/Dockerfile")
+	v := regexp.QuoteMeta(daemonVersion)
+	requireMatch(t, cfg, `(?m)^version: "`+v+`"$`, "merged package version")
+	requireMatch(t, docker, `(?m)^ARG BUILD_VERSION=`+v+`$`, "merged build version")
+	requireMatch(t, docker, regexp.QuoteMeta(`-ldflags "-X main.buildSHA=${REPO_REF}"`), "source stamp")
+}
+
+func TestLegacyAddonConfigIsProvisional(t *testing.T) {
 	cfg := readRepoFile(t, "addon-hogpd/config.yaml")
 
 	// The version must be the same one /state reports, and a valid add-on
 	// version (semver only: no "-provisional" suffix).
 	requireMatch(t, daemonVersion, `^[0-9]+\.[0-9]+\.[0-9]+$`, "semver del daemon")
-	requireMatch(t, cfg, `(?m)^version: "`+regexp.QuoteMeta(daemonVersion)+`"$`, "version del add-on")
+	requireMatch(t, cfg, `(?m)^version: "`+regexp.QuoteMeta(legacyAddonVersion)+`"$`, "version del add-on")
 	requireMatch(t, cfg, `(?m)^slug: "hogpd"$`, "slug")
 	requireMatch(t, cfg, `(?m)^startup: services$`, "startup")
 	requireMatch(t, cfg, `(?m)^init: false$`, "s6 debe ser PID 1")
@@ -68,7 +80,7 @@ func TestAddonDockerfileAndRunScript(t *testing.T) {
 	// local de un binario pre-compilado.
 	requireMatch(t, dockerfile, `git fetch --depth 1 "\$\{REPO_URL\}" "\$\{REPO_REF\}"`, "checkout remoto en el builder")
 	requireMatch(t, dockerfile, `git checkout --detach FETCH_HEAD`, "checkout de la referencia solicitada")
-	requireMatch(t, dockerfile, `(?m)^ARG BUILD_VERSION=`+regexp.QuoteMeta(daemonVersion)+`$`, "versión por defecto para Docker")
+	requireMatch(t, dockerfile, `(?m)^ARG BUILD_VERSION=`+regexp.QuoteMeta(legacyAddonVersion)+`$`, "versión por defecto para Docker")
 	requireMatch(t, dockerfile, `grep -Fxq "const daemonVersion = \\"\$\{BUILD_VERSION\}\\"" daemon_runtime\.go`, "versión del código remoto")
 	requireMatch(t, dockerfile, `(?m)^RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build`, "build arm64 en el builder")
 	requireMatch(t, dockerfile, `(?m)^# android-tools.*retirado`, "nota de retirada del binario adb (sustituido por el cliente nativo en Go)")

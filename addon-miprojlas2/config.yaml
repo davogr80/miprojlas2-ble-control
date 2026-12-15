@@ -1,5 +1,5 @@
 name: "Proyector Xiaomi MiProjLAS2 (mando + encendido ESP32)"
-version: "0.4.15"
+version: "0.4.16"
 slug: "miprojlas2"
 description: "Fusion de xiaomi-projector-ble-ha + projector-usb: mando BLE HID completo (flechas, volumen, menu), fallback ADB, auto_rebond, Y encendido real por wake BLE vía ESP32 XIAO-C3 (POST /power_on), todo en un solo add-on."
 url: "https://github.com/davogr80/miprojlas2-ble-control"

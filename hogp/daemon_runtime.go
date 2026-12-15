@@ -7,7 +7,9 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-const daemonVersion = "0.4.15"
+const daemonVersion = "0.4.16"
+
+var buildSHA = "dev"
 
 // daemonOptions controls the daemon, including its opt-in pairing window.
 type daemonOptions struct {
@@ -180,6 +182,7 @@ func (d *daemon) Status() daemonStatus {
 	}
 	st := daemonStatus{
 		Version:             daemonVersion,
+		BuildSHA:            buildSHA,
 		Bonded:              d.bonded,
 		Connected:           d.connected,
 		Subscribed:          d.report.subscribed.Load() && d.armed && d.captured,

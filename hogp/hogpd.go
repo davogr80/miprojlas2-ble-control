@@ -91,6 +91,7 @@ func runDaemon(c *dbus.Conn, peer dbus.ObjectPath, address string, opts daemonOp
 	d.gattReady = true
 	d.mu.Unlock()
 	fmt.Printf("HOGPD_GATT_REGISTERED root=%s nodes=%d extra=%v\n", d.root, len(d.nodes), opts.ExtraGATT)
+	fmt.Printf("HOGPD_BUILD version=%s sha=%s\n", daemonVersion, buildSHA)
 	d.recordLayout(opts.LayoutFile)
 
 	token := os.Getenv("HOGPD_TOKEN")

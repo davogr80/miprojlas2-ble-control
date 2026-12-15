@@ -142,7 +142,7 @@ func (d *daemon) monitor() {
 		d.maybeStartAddRemote(time.Now())
 		d.maybeAutoRecoverStaleBond(time.Now())
 		d.maybeAutoRecoverSilent(time.Now())
-		d.maybeKickUnsubscribed(time.Now())
+		// db61a40: forcing a disconnect while unsubscribed broke the Android bond.
 		d.maybeRecoverUnsubscribed(time.Now())
 
 		snap := d.obs.snapshot()
