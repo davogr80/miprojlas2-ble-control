@@ -1,0 +1,37 @@
+{
+  "alias": "Proyector: encender por Bluetooth (HCI host temporal)",
+  "icon": "mdi:projector",
+  "mode": "single",
+  "sequence": [
+    {
+      "if": [
+        {
+          "condition": "state",
+          "entity_id": "switch.smart_socket_proyector",
+          "state": "off"
+        }
+      ],
+      "then": [
+        {
+          "action": "switch.turn_on",
+          "target": {
+            "entity_id": "switch.smart_socket_proyector"
+          }
+        }
+      ],
+      "else": [
+        {
+          "action": "hassio.app_start",
+          "data": {
+            "app": "local_xiaomi_ble_wake"
+          }
+        },
+        {
+          "delay": {
+            "seconds": 30
+          }
+        }
+      ]
+    }
+  ]
+}

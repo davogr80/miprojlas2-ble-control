@@ -1,0 +1,9 @@
+.venv/
+firmware/.pio/
+firmware/src/secrets.h
+backend
+backend.tmp
+bridge.log
+last-wake
+__pycache__/
+*.pyc
