@@ -1,5 +1,15 @@
 # Bitácora técnica — Xiaomi MiProjLAS2 y Raspberry Pi 5
 
+## ⚠️ PENDIENTE ABIERTO (15/12/2026) — conservar la suscripción GATT/CCC entre reinicios del daemon
+
+Al reiniciar el add-on (actualización, `ha apps restart` o similar) con el proyector emparejado, BlueZ 5.85 borra las CCC (suscripciones de notificación) de cada servicio GATT al retirarlo (`UnregisterApplication`), aunque el emparejamiento (bond, claves LTK) y la conexión física sobrevivan intactos — confirmado en producción el 15/12 con `bonded:true, connected:true` pero `subscribed:false` sostenido, encriptación correcta (`ENCRYPTED enabled=true`), sin pérdida de claves. Fuente: [BlueZ 5.85, gatt-database.c, `gatt_db_service_removed`](https://github.com/bluez/bluez/blob/5.85/src/gatt-database.c#L1597-L1641).
+
+**Lo que NO es la solución:** forzar una desconexión BLE (el "kick" de 0.4.5/intento de 0.4.16, descartado dos veces — rompe el vínculo en Android); restaurar un booleano `subscribed` desde disco (no garantiza que Android reciba realmente las notificaciones); reiniciar el add-on como "receta" para arreglar ADB (eso es la causa del problema, no la cura).
+
+**Lo que sí evita el síntoma hoy (0.4.17):** el watchdog comprueba el relay ADB antes de borrar el bond y, si hace falta, recarga solo la integración Android TV de HA — evita que el mando quede sin responder, pero sigue exigiendo un reemparejamiento completo cada vez que esto ocurre. No resuelve la causa raíz.
+
+**Investigar cuando se retome:** si existe alguna forma de mantener vivo el registro GATT/las CCC de BlueZ entre reinicios del proceso daemon (p. ej. separar el servidor GATT persistente de la lógica de control en procesos distintos, para que reiniciar uno no obligue a retirar el servicio del otro). Hasta entonces, cualquier reinicio del add-on con el proyector conectado seguirá forzando un reemparejamiento por ADB.
+
 ## Alcance y banco de pruebas
 
 MiProjLAS2 (`batman`), Android 6.0.1; Raspberry Pi 5 con HAOS, BlueZ y adaptador `hci0`. Se prueba un **segundo mando** con la dirección propia de la Pi, no una clonación ni una sustitución del mando físico. El encendido BLE desde HA, el apagado ADB y el control HOGP son tres rutas distintas. Las pruebas de este repositorio solo cubren HOGP; no cambian los scripts de HA, la alimentación ni el mando original. Los horarios de abajo se muestran en CET; los de HCI y Android vienen de relojes distintos. No atribuir causalidad a su orden cuando la diferencia es de milisegundos.
