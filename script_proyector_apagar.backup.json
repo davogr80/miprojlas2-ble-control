@@ -1,0 +1,55 @@
+{
+ "alias": "Proyector Apagar",
+ "icon": "mdi:projector-off",
+ "mode": "single",
+ "sequence": [
+  {
+   "action": "script.turn_off",
+   "target": {
+    "entity_id": "script.proyector_encender"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ not (states(\"media_player.android_tv_192_168_1_199\") not in [\"unavailable\", \"unknown\"]) }}"
+    }
+   ],
+   "then": [
+    {
+     "action": "homeassistant.reload_config_entry",
+     "target": {
+      "entity_id": "media_player.android_tv_192_168_1_199"
+     }
+    },
+    {
+     "wait_template": "{{ states(\"media_player.android_tv_192_168_1_199\") not in [\"unavailable\", \"unknown\"] }}",
+     "timeout": {
+      "seconds": 30
+     },
+     "continue_on_timeout": false
+    }
+   ]
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ states(\"media_player.android_tv_192_168_1_199\") not in [\"off\", \"standby\", \"unavailable\", \"unknown\"] }}"
+    }
+   ],
+   "then": [
+    {
+     "action": "androidtv.adb_command",
+     "target": {
+      "entity_id": "media_player.android_tv_192_168_1_199"
+     },
+     "data": {
+      "command": "input keyevent 26"
+     }
+    }
+   ]
+  }
+ ]
+}

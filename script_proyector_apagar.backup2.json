@@ -1,0 +1,97 @@
+{
+ "alias": "Proyector Apagar",
+ "icon": "mdi:projector-off",
+ "mode": "single",
+ "sequence": [
+  {
+   "action": "script.turn_off",
+   "target": {
+    "entity_id": "script.proyector_encender"
+   }
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ not (states(\"media_player.android_tv_192_168_1_199\") not in [\"unavailable\", \"unknown\"]) }}"
+    }
+   ],
+   "then": [
+    {
+     "action": "homeassistant.reload_config_entry",
+     "target": {
+      "entity_id": "media_player.android_tv_192_168_1_199"
+     }
+    },
+    {
+     "wait_template": "{{ states(\"media_player.android_tv_192_168_1_199\") not in [\"unavailable\", \"unknown\"] }}",
+     "timeout": {
+      "seconds": 30
+     },
+     "continue_on_timeout": false
+    }
+   ]
+  },
+  {
+   "choose": [
+    {
+     "conditions": [
+      {
+       "condition": "template",
+       "value_template": "{{ states('media_player.android_tv_192_168_1_199') not in ['off','standby','unavailable','unknown'] }}"
+      }
+     ],
+     "sequence": [
+      {
+       "action": "rest_command.hogpd_state",
+       "response_variable": "hogpd_state"
+      },
+      {
+       "if": [
+        {
+         "condition": "template",
+         "value_template": "{{ hogpd_state.content.bonded and hogpd_state.content.connected }}"
+        }
+       ],
+       "then": [
+        {
+         "action": "rest_command.hogpd_key",
+         "data": {
+          "key": "power"
+         }
+        },
+        {
+         "wait_template": "{{ states('media_player.android_tv_192_168_1_199') in ['off','standby','unavailable','unknown'] }}",
+         "timeout": {
+          "seconds": 15
+         },
+         "continue_on_timeout": true
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "default": []
+  },
+  {
+   "if": [
+    {
+     "condition": "template",
+     "value_template": "{{ states('media_player.android_tv_192_168_1_199') not in ['off','standby','unavailable','unknown'] }}"
+    }
+   ],
+   "then": [
+    {
+     "action": "androidtv.adb_command",
+     "target": {
+      "entity_id": "media_player.android_tv_192_168_1_199"
+     },
+     "data": {
+      "command": "input keyevent 26"
+     }
+    }
+   ]
+  }
+ ]
+}
