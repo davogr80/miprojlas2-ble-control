@@ -12,7 +12,7 @@ ARG BUILD_VERSION=0.4.15
 # razonamiento en hogp/addon-hogpd/Dockerfile — "refs/heads/main" no cambia
 # de texto entre despliegues y Docker reutiliza el clon viejo.
 ARG REPO_URL=https://github.com/davogr80/miprojlas2-ble-control.git
-ARG REPO_REF=ab3455f77dc6d493c8cce2881a3e7154381eb134
+ARG REPO_REF=035a637c66cf62fcbe60d16214c950de214a5fca
 
 # --- builder: clona el repo fusionado y compila el binario Linux/ARM64 desde hogp/.
 FROM ${GO_BUILD_IMAGE} AS builder
