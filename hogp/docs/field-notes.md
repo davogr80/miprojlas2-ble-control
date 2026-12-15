@@ -1,5 +1,7 @@
 # Bitácora técnica — Xiaomi MiProjLAS2 y Raspberry Pi 5
 
+**Opinión propia (Hermes, 15/12/2026) — criterio de prioridad para retomar:** diagnóstico de Qwen sólido, pero recomiendo NO invertir en P1/P2 ahora. P2 no enseñará nada nuevo (BlueZ limpia al perder el owner D-Bus, se llame o no a UnregisterApplication). P1 resuelve un reinicio de proceso, pero el disparador real es un reinicio COMPLETO del contenedor (actualización), que P1 no cubre — sobre-ingeniería para el caso equivocado. La recuperación automática de 0.4.17 ya reemparejó sola en <4s en campo real; retomar solo si los reinicios se vuelven frecuentes o aparece un crash de proceso sin reinicio de contenedor.
+
 **Investigación de Qwen-chat (15/12/2026, solo lectura, sin cambios de código) — propuestas para retomar:**
 
 Diagnóstico confirmado tras leer el código: no es solo que `UnregisterApplication` borre las CCC — aunque no se llamara, al morir el proceso se cierra la conexión D-Bus y BlueZ 5.85 retira la aplicación igualmente porque el registro está ligado al *owner* de la conexión, no a un estado persistente. Ninguna forma de que el proceso actual sobreviva a su propio reinicio sin perder las CCC.
