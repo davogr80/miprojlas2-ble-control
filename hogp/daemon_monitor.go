@@ -138,10 +138,6 @@ func (d *daemon) monitor() {
 	defer tick.Stop()
 	for range tick.C {
 		d.refresh()
-		d.mu.Lock()
-		fmt.Printf("HOGPD_TICK_DEBUG bonded=%v connected=%v subscribed=%v commissioning=%v armed=%v captured=%v blocked=%q\n",
-			d.bonded, d.connected, d.report.subscribed.Load(), d.commissioning, d.armed, d.captured, d.blocked)
-		d.mu.Unlock()
 		d.commissionCheck()
 		d.maybeStartAddRemote(time.Now())
 		d.maybeAutoRecoverStaleBond(time.Now())

@@ -49,10 +49,6 @@ func (d *daemon) maybeKickUnsubscribed(now time.Time) {
 	if subscribed {
 		d.kickCount = 0
 	}
-	if d.connected && !subscribed {
-		fmt.Printf("HOGPD_KICK_DEBUG bonded=%v connected=%v subscribed=%v commissioning=%v linkedSince=%v elapsed=%v kickCount=%d pausedUntil=%v lastKick=%v\n",
-			d.bonded, d.connected, subscribed, d.commissioning, d.kickLinkedSince, now.Sub(d.kickLinkedSince), d.kickCount, d.kickPausedUntil, d.kickLastAt)
-	}
 	if !kickDecision(now, d.kickLinkedSince, d.kickLastAt, d.kickPausedUntil, d.kickCount,
 		d.bonded, d.connected, subscribed, d.commissioning) {
 		d.mu.Unlock()
